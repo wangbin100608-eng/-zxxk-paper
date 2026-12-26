@@ -8,6 +8,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
 - `scripts/`
   - `zxxk_fetch.py` — 端到端抓取：过挑战 → signInfo → info/preview/text/html-preview-content → 其他版本 → 下载预览图
   - `build_docx.py` — 源文本（标记语法）→ `$...$` LaTeX → pandoc → 完整 .docx（OMML 原生公式、表格、标题）
+  - `check_completeness.py` — 完整性验收：题号、答案数、解析数、docx 公式数/表格数
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
