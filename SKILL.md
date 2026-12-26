@@ -82,6 +82,23 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 - 标题 `# `、`## `；引用 `> `；表格 `| ... |`（每行首尾都要有 `|`，分隔行 `| --- |`）；分隔 `---`
 - 加粗 `**1.**`
 
+### 完整性验收（交付前必做）
+
+    python3 scripts/check_completeness.py out/text.json readable_src.txt 完整试卷.docx
+
+- text 接口的题号应为 1..N 连续；`【答案】` 数 = `【解析】` 数 = 题数
+- 源文本题号与 text 接口一致（不缺题、不重号）
+- docx 里 `<m:oMath>` > 0（公式在）、`<w:tbl>` 与源表格数一致
+- 再人工看一眼：每题选项齐全、图（如散点图/图象）有没有缺、公式位置有没有空白
+- 不满足就别交付，回到「还原」步骤补
+
+### 没有图片版 OCR 文本时怎么还原公式
+
+- 先看 `preview.json` 的 images：原卷前 2 页 + 解析前 3 页是 SVG/JPG 预览图，可直接读出前几题公式
+- 看 `html_preview.json`：前几页 HTML 里的 `<img src="data:image/png;base64,...">` 就是公式图片
+- 后面页没有图：只能靠 text 接口的题目文字 + 解析里的提示 + 数学自洽性反推（如第 18 题定义 `S_{n+1}^{k}−S_{n}^{k}=λa_{n+1}^{k}`、第 19 题 `S_{n}=64/[(n+1)^{2}(n+3)^{2}]`），推出来的要在交付说明里注明「还原」
+- 有些卷 `paperMoreVersion` 只有文字版两个版本、没有「图片版」，别假设一定有 OCR 文本
+
 ### 输出
 
 - **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`
