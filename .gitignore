@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+*.tgz
+*.ttf
+*.woff2
