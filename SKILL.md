@@ -1,9 +1,20 @@
 ---
 name: zxxk-paper
-description: 抓取学科网（zxxk.com）试卷/资料页并交付完整文件：过 alicfw 与 acw_sc__v2 两层 JS 反爬、复现 xkw-sign 接口签名、取预览页图片与完整文字、还原被吞掉的公式，再输出可读版 HTML / 书面公式版 / 手写版式 / 完整 Word（docx，含 Word 原生公式）。用于「把这个 zxxk 链接的试卷爬下来」「学科网试卷下载」「zxxk 页面抓取」「把试卷做成完整 word」「试卷整理成手写版」。
+description: 抓取学科网（zxxk.com）**试卷 Word 页**（/soft/<id>.html，Word 版试卷，含原卷版/解析版）：过 alicfw 与 acw_sc__v2 两层 JS 反爬、复现 xkw-sign 接口签名、取预览页图片与完整文字、还原被吞掉的公式，再输出可读版 HTML / 书面公式版 / 手写版式 / 完整 Word（docx，含 Word 原生公式）。用于「把这个 zxxk 链接的试卷爬下来」「学科网试卷下载」「zxxk 页面抓取」「把试卷做成完整 word」「试卷整理成手写版」。
 ---
 
-# 学科网（zxxk.com）试卷抓取与交付
+# 学科网（zxxk.com）试卷 Word 页抓取与交付
+
+## 适用对象：试卷 Word 页
+
+本技能针对的是**学科网试卷的 Word 资源页**：
+
+- 链接形如 `https://www.zxxk.com/soft/<id>.html`（或 m.zxxk.com 同路径）
+- 页面标题含「试卷 / 试题」；`/api/v5/document/info/<id>` 返回 `fileType` 为 `word`（或 `compress`，压缩包里是 word）
+- `preview.result[].type == "word"`，通常有 2 个文件：**原卷版** 和 **解析版**
+- 用户要的就是把这个「试卷 Word 页」里的试卷完整抓下来，做成可读文件或完整 Word
+
+不是这类页面（课件、视频、图片版 PDF 等）不要套用本技能：图片版只有 OCR 文字，做不出原样的 Word 试卷。
 
 ## 适用
 
