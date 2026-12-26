@@ -1,11 +1,13 @@
 # zxxk-paper
 
-DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读版、书面公式版、手写版式。
+DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读版、书面公式版、手写版式、完整 Word（docx，Word 原生公式）。
 
 ## 内容
 
-- `SKILL.md` — 技能说明：反爬处理、xkw-sign 签名、接口清单、排版经验与坑
+- `SKILL.md` — 技能说明：反爬处理、xkw-sign 签名、接口清单、公式还原步骤、Word/HTML/手写版输出、排版经验与坑
 - `scripts/`
+  - `zxxk_fetch.py` — 端到端抓取：过挑战 → signInfo → info/preview/text/html-preview-content → 其他版本 → 下载预览图
+  - `build_docx.py` — 源文本（标记语法）→ `$...$` LaTeX → pandoc → 完整 .docx（OMML 原生公式、表格、标题）
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
@@ -13,17 +15,24 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
 
 ## 安装
 
-把整个目录放到 `~/.dsh/skills/zxxk-paper/`，或直接 `git clone` 到该位置：
-
 ```bash
-git clone https://github.com/<USER>/zxxk-paper.git ~/.dsh/skills/zxxk-paper
+git clone https://github.com/wangbin100608-eng/-zxxk-paper.git ~/.dsh/skills/zxxk-paper
 ```
 
 ## 依赖
 
 - Node.js（跑 `solve.js` / `waf_run.js`）
 - Python 3 + openssl（`signer.py` 用 openssl 做 AES-128-CBC 解密）
+- `pandoc`（`build_docx.py` 生成 Word 用；`apt-get install -y pandoc`）
 - 可选：`fonttools`、`brotli`、`pillow`（手写版式渲染）
+
+## 用法
+
+```bash
+python3 scripts/zxxk_fetch.py "https://www.zxxk.com/soft/<id>.html" out_dir
+# 读 out_dir/text.json、text_<其他版本>.json、html_preview.json、images/，重写 readable_src.txt
+python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
+```
 
 ## 注意
 

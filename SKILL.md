@@ -1,51 +1,91 @@
 ---
 name: zxxk-paper
-description: 抓取学科网（zxxk.com）试卷/资料页并整理交付：过 alicfw 与 acw_sc__v2 两层 JS 反爬、复现 xkw-sign 接口签名、取预览页图片与文字全文，再整理成可读版 / 书面公式版 / 手写版式。用于「把这个 zxxk 链接的试卷爬下来」「学科网试卷下载」「zxxk 页面抓取」「试卷整理成手写版」。
+description: 抓取学科网（zxxk.com）试卷/资料页并交付完整文件：过 alicfw 与 acw_sc__v2 两层 JS 反爬、复现 xkw-sign 接口签名、取预览页图片与完整文字、还原被吞掉的公式，再输出可读版 HTML / 书面公式版 / 手写版式 / 完整 Word（docx，含 Word 原生公式）。用于「把这个 zxxk 链接的试卷爬下来」「学科网试卷下载」「zxxk 页面抓取」「把试卷做成完整 word」「试卷整理成手写版」。
 ---
 
-# 学科网（zxxk.com）试卷抓取
+# 学科网（zxxk.com）试卷抓取与交付
 
 ## 适用
 
-用户给 `https://www.zxxk.com/soft/<id>.html`（或 m.zxxk.com 同路径），要求把试卷抓下来、整理成可读文件。
+用户给 `https://www.zxxk.com/soft/<id>.html`（或 m.zxxk.com 同路径），要求把试卷抓下来、整理成可读文件或完整 Word。
 
-## 事实
+## 关键事实（先读，少走弯路）
 
 - 直接请求先返回 **alicfw JS 挑战页**（隐藏 input `parm_0`/`parm_1` + 混淆脚本，算 cookie 后 reload）；
   过了之后是 **acw_sc__v2 JS 挑战页**（`textarea#renderData` 里 `arg1`，混淆脚本算 cookie）；
   再之后才是 Nuxt SSR 页面，状态在 `window.__NUXT__`（documentId、fileId、images、pageCount、previewCount、payInfo）。
-- 接口在 `https://m.zxxk.com`，带 **xkw-sign** 请求头（appId + 时间戳 + MD5）。
+- 接口在 `https://m.zxxk.com`，必须带 **xkw-sign** 请求头（appId + 时间戳 + MD5）。
 - 付费资源（`payInfo.isFree=false`）匿名只能看预览页：preview 接口 `isFullPreview=false`，download 接口 401。
-  但 `/api/v4/document/text/<id>` 会返回**完整文字**（原文档公式是图片，文字里公式位置为空）。
-- `paperMoreVersion` 里常有同卷其他版本（文字版-仅含答案、图片版-仅含答案）：图片版的 text 接口常带 OCR 公式，可补公式。
+  **但 `/api/v4/document/text/<id>` 返回完整文字**（原卷 + 解析全部题目/答案/解析），
+  只是原文档的公式是图片，文字里公式位置变成空白 —— 这是「看起来完整但不可读」的根源。
+- `paperMoreVersion` 里常有同卷其他版本（文字版-仅含答案、图片版-仅含答案）：**图片版的 text 接口带 OCR 公式文本**，可用来补公式。
+- `/api/v3/document/html-preview-content?documentId=` 返回前几页 HTML，公式是 base64 图片（前几题公式可从这里读）。
 - 预览图在 `cdn-preview.xkw.com/.../rbm/<fileId>/svg/<n>.svg?Expires=..&Signature=..`，签名按页不同，改页码无效。
+- 只要拿到 `text` 接口的全文 + 其他版本 OCR 文本 + 预览页图片，就足以还原出**完整**试卷。
 
-## 步骤
+## 端到端脚本
 
-1. 取页面：用 `scripts/fetchlib.py` 的 `get(url)`（自动处理两种 JS 挑战）。
-   解析 `parm_0/parm_1` 用 `scripts/solve.js`，解析 acw 用 `scripts/waf_run.js`（node 跑 DOM mock）。
-   若出现 `sceneId` + `aliyun_waf` 的滑块验证码页，说明被风控拦住，停止并如实说明。
-2. 从页面 `__NUXT__` 取 `previewData.result[]`（fileId、images、pageCount、previewCount、type）。
-3. 签名：`GET /api/v1/sign/new-app` 得 `{appId, aesKeys[], secret, expire}`；
-   `scripts/signer.py` 的 `make_sign(signinfo, data_str)` 算 `xkw-sign`。
-   `data_str` = GET 参数按 `key|value` 排序后用 `||` 连接（如 `documentId|56373386||fullPreview|true`）。
-   secret 用 AES-128-CBC（ZeroPadding）解密；aesKeys 下标由 appId 算出（signer.py 已实现）。
-4. 常用接口（均带 Referer: https://m.zxxk.com/soft/<id>.html、X-Requested-With、xkw-sign）：
-   - `/api/v3/document/preview?documentId=&fullPreview=true` → 预览页 images（匿名只有 previewCount 张）
-   - `/api/v4/document/text/<id>?stageId=4` → 完整 txtContent（文字）
-   - `/api/v3/document/html-preview-content?documentId=` → 前几页 HTML，公式是 base64 图片
-   - `/api/v5/document/info/<id>?withPayInfo=true&withInTimePrice=true&withIdentity=true` → 价格、payInfo、paperMoreVersion
-   - `/api/v4/document/download` → 匿名 401（拿不到）
-5. 其他版本：对 `paperMoreVersion` 里的 documentId 再调 preview / text，补页或补 OCR 公式。
-6. 预览图下载：`cdn-preview.xkw.com` 带签名的 SVG（有的版本是 JPG），`rsvg-convert -w 1400` 转 PNG。
+    python3 scripts/zxxk_fetch.py "https://www.zxxk.com/soft/<id>.html" <out_dir>
 
-## 交付与排版经验
+它会：过两层挑战 → 拿 signInfo → 调 info / preview / text / html-preview-content → 对 `paperMoreVersion`
+里的其他版本再调 text 和 preview → 下载预览图。产出：
+`page.html`、`info.json`、`preview.json`、`text.json`、`html_preview.json`、
+`text_<其他版本>.json`、`preview_<其他版本>.json`、`images/*.svg|jpg`。
+若出现 `sceneId` + `aliyun_waf` 的滑块验证码页，说明被风控拦住，停止并如实说明。
 
-- 文字版不可读的原因：数学公式在原文档是图片，text 接口只剩空白；OCR 版有公式但有误差。
-  做法：**预览页高清图 + 解析文字 + OCR 文本** 人工校对，重写成可读版。
-- 输出到 `/sdcard/Download/DSH-Go/<id>_<名称>/`，分 `原始数据/`、`预览图/`、可读版文件、说明.md。
+依赖：node（跑 solve.js / waf_run.js）、python3 + openssl（signer.py 做 AES-128-CBC 解密）。
+
+## 接口速查（均带 Referer: https://m.zxxk.com/soft/<id>.html、X-Requested-With、xkw-sign）
+
+- `GET /api/v1/sign/new-app` → `{appId, aesKeys[], secret, expire}`（不用签名，先拿）
+- `GET /api/v3/document/preview?documentId=&fullPreview=true` → 预览页 images（匿名只有 previewCount 张）
+- `GET /api/v4/document/text/<id>?stageId=4` → 完整 txtContent（文字，公式缺失）
+- `GET /api/v3/document/html-preview-content?documentId=` → 前几页 HTML（公式是 base64 图片）
+- `GET /api/v5/document/info/<id>?withPayInfo=true&withInTimePrice=true&withIdentity=true` → 价格、payInfo、paperMoreVersion、stageId
+- `GET /api/v4/document/download` → 匿名 401（拿不到，别浪费时间）
+
+签名：`data_str` = GET 参数按 `key|value` 排序后用 `||` 连接（如 `documentId|56373386||fullPreview|true`）；
+`xkw-sign = appId + '-' + ts + '-' + md5(appId+'&'+ts+'&'+data_str+'&'+secret明文)`；
+secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出（`scripts/signer.py` 已实现）。
+
+## 还原成「完整可读」内容（关键步骤）
+
+1. 读 `text.json` 的 `txtContent`：这是全部题目 + 答案解析，但公式是空白。先看它是不是有原卷、解析两段。
+2. 读 `html_preview.json`：前几页的 HTML，`<img src="data:image/png;base64,...">` 就是公式图片，
+   对照它可以把前几题的公式补上（也可以直接看 `images/` 里的预览页）。
+3. 读其他版本（尤其「图片版」）的 `text_<id>.json`：OCR 文本里有公式，例如 `√3x-y-1=0`、`A_n^2=4C_{n-1}^{n-3}`；
+   有 OCR 误差，要结合题意与数学自洽性核对（例：18 题定义 `S_{n+1}^k − S_n^k = λa_{n+1}^k`、
+   19 题 `S_n = 64/[(n+1)²(n+3)²]`、`317/36 < 9`）。
+4. 把三份对齐，**重写一份干净的源文本**（标记语法见下），逐题核对：题号 1..N 齐全、每题选项齐全、
+   答案与解析齐全、表格齐全、公式齐全。这一步不能省 —— 只把 text 接口原样输出就是「不可读」。
+5. 用下面的脚本输出 HTML / Word / 手写版。
+
+### 源文本标记语法（写 readable_src.txt 时用）
+
+- `_{n+1}` 下标；`^{2}` 上标（可嵌套，如 `S_{n+1}^{k}`）
+- `sqrt{3}`、`sqrt{a^{2}+b^{2}}` 根号（花括号可嵌套）
+- `bar{A}` 上划线；`xbar` / `ybar` / `Abar` / `Bbar` 直接写均值
+- `yhat` 帽子（回归值 ŷ）；`向量PA` 向量
+- `a/b` 斜杠分式会被自动转成叠式分式（处理了 `|...|` 绝对值、括号、嵌套分式）
+- `C(8,4)` 会被预转成组合数 `C_{8}^{4}`
+- 标题 `# `、`## `；引用 `> `；表格 `| ... |`（每行首尾都要有 `|`，分隔行 `| --- |`）；分隔 `---`
+- 加粗 `**1.**`
+
+### 输出
+
+- **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`
+  原理：标记 → `$...$` LaTeX 数学 → pandoc → docx（Word 原生 OMML 公式、表格、标题）。
+  需要 `pandoc`（`apt-get install -y pandoc`）。
+  校验：`python3 -c "import zipfile; s=zipfile.ZipFile('完整试卷.docx').read('word/document.xml').decode(); print(s.count('<m:oMath'), s.count('<w:tbl>'))"`
+  —— 有几百个 `<m:oMath>`、表格数对得上，说明公式和表格都在。
+- **可读 HTML（书面公式）**：见「排版经验」的 CSS 方案（分式、SVG 根号）。
+- **手写版式**：见「排版经验」的 Pillow 方案。
+- 交付目录：`/sdcard/Download/DSH-Go/<id>_<名称>/`，分 `原始数据/`、`预览图/`、成品文件、`说明.md`。
+
+## 排版经验
+
 - **不要用 Unicode 上下标字符**（ₙ ₁ ² ᵏ 等）和组合重音（x̄ 的 U+0304）：手机字体会显示方块。
-  用 HTML `<sub>/<sup>`；Markdown 用 `a_{n+1}`、`x^{2}`、`√(3)`、`xbar` 这类纯文本记法。
+  HTML 用 `<sub>/<sup>`；Markdown 用 `a_{n+1}`、`x^{2}`、`√(3)`、`xbar` 这类纯文本记法。
 - 「书面公式」版：HTML+CSS，不用 JS 库。分式用 inline-block 分子/分母 + border-bottom 分数线；
   根号用**可拉伸 SVG 根号**（viewBox + preserveAspectRatio="none" + vector-effect non-scaling-stroke，
   绝对定位在 .sqrt 左侧、height:100%，右侧 .rad 加 border-top 当横线），比「√ 字符 + 上横线」对齐正确；
@@ -62,3 +102,4 @@ description: 抓取学科网（zxxk.com）试卷/资料页并整理交付：过 
 - 表格行的判定要 `startswith('|') and endswith('|')`，否则以绝对值 `|...|` 开头的段落会被误当表格。
 - 分式转换要处理 `|...|` 绝对值与嵌套分式（`(5/21)/(5/7)`），否则会错位。
 - 每次请求 parm_0/parm_1 可能变化，挑战 cookie 需现算；过期后重新走流程。
+- `sign/new-app` 必须在其它接口之前调用（签名要用它的 appId / secret）。
