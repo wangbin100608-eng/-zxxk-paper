@@ -108,6 +108,11 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 
 ## 坑
 
+- **不要因为 preview 只有 2/3 页就断言「完整内容要付费」**：`/api/v4/document/text/<id>` 匿名就返回全部题目+答案解析的文字（公式位置为空），
+  付费的只是「原样 Word/PDF 文件下载」。正确做法是拿全文 + 用预览页 / html-preview-content / 其他版本还原公式，而不是停在「未绕过付费」。
+- 若 `paperMoreVersion` 里没有图片版 OCR 文本（有些卷只有文字版两个版本），公式只能从预览页图片、html-preview-content 的 base64 公式图、
+  以及题目上下文推出来；交付说明里要注明哪些公式是还原的、哪些来自原图。
+
 - `www.zxxk.com/_nuxt/*.js` 404，脚本分块在 `m.zxxk.com/_nuxt/`。
 - 页面是 SSR，`window.__NUXT__` 里的数字常量是参数列表注入的（如 pageCount:k），要对照 `})(...)` 尾部实参还原。
 - 表格行的判定要 `startswith('|') and endswith('|')`，否则以绝对值 `|...|` 开头的段落会被误当表格。
