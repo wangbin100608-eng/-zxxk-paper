@@ -46,6 +46,28 @@ description: 抓取学科网（zxxk.com）**试卷 Word 页**（/soft/<id>.html�
 
 依赖：node（跑 solve.js / waf_run.js）、python3 + openssl（signer.py 做 AES-128-CBC 解密）。
 
+## 接口 → 文件类型对照（先看类型，再选接口）
+
+先调 `GET /api/v5/document/info/<id>` 看 `fileType` 与 `paperMoreVersion`，再调 `GET /api/v3/document/preview` 看每个文件的 `type`：
+
+| 文件类型（`fileType` / `result[].type`） | 说明 | 用哪个接口取什么 |
+| --- | --- | --- |
+| `word` / `compress` | 试卷 Word 版（压缩包内是 word，通常「原卷版 + 解析版」两个文件） | ① 预览页图：`GET /api/v3/document/preview?documentId=<id>&fullPreview=true` → `result[].images[]`（SVG，按页签名）② 完整文字：`GET /api/v4/document/text/<id>?stageId=<stageId>` → `txtContent`（题目+答案解析，公式位置空白）③ 前几页 HTML：`GET /api/v3/document/html-preview-content?documentId=<id>`（公式是 base64 图片） |
+| `pdf`（图片版） | 图片版试卷 | ① 预览页 JPG：同一个 preview 接口，`result[].images[]` 是 jpg ② OCR 文字：同一个 `text` 接口（带公式文本，有误差） |
+| 视频 / 音频 | 非试卷，本技能不处理 | `GET /api/v3/document/online-play-preview`、`/api/v3/document/video/preview` |
+| 任意 | 文档信息 / 价格 / 其他版本 / stageId | `GET /api/v5/document/info/<id>?withPayInfo=true&withInTimePrice=true&withIdentity=true` → `fileType`、`stageId`、`payInfo`、`paperMoreVersion.groups[].versions[].documentId` |
+| 任意 | 下载原文件 | `GET /api/v4/document/download` → 匿名 401（需登录/购买，不绕过） |
+
+`preview.result[]` 每项有 `fileId`、`fileName`（原卷版/解析版）、`type`（word/pdf）、`pageCount`、`previewCount`、`images`（只有前 previewCount 页有签名 URL）。
+其他版本：`paperMoreVersion.groups[].versions[]` 里 `isCurrent=false` 的 documentId，对它同样调 preview / text / info。
+
+## 网络与请求频率（硬性要求）
+
+- 用**中国大陆可直连 zxxk.com 的网络**（手机流量 / 国内宽带 / 国内机房直连）。**不要用国外 VPS 或海外代理节点**——国外 IP 访问学科网会 403 / 超时 / 弹滑块，抓不到还浪费请求。
+- **串行请求，不要并发**：不要多线程/异步并发打同一接口，不要对同一 documentId 反复重抓；`scripts/zxxk_fetch.py` 默认每个请求间隔 1.5 秒（环境变量 `ZXXK_DELAY` 可调，别调太小）。
+- 不要用代理池 / 换 IP 轮询；被 `sceneId` 滑块验证码拦住就停下来，过一会再试或如实告知用户。
+- 一次任务只需：1 次页面、1 次 signInfo、1 次 info、1 次 preview、1 次 text、1 次 html-preview-content、每个其他版本各 2 次、每个预览图 1 次。别多打。
+
 ## 接口速查（均带 Referer: https://m.zxxk.com/soft/<id>.html、X-Requested-With、xkw-sign）
 
 - `GET /api/v1/sign/new-app` → `{appId, aesKeys[], secret, expire}`（不用签名，先拿）

@@ -40,6 +40,8 @@ def tokenize(s):
         if s.startswith('Abar', i): atoms.append(('ov','A')); i+=4; continue
         if s.startswith('Bbar', i): atoms.append(('ov','B')); i+=4; continue
         if s.startswith('yhat', i): atoms.append(('hat','y')); i+=4; continue
+        if s.startswith('bhat', i): atoms.append(('hat','b')); i+=4; continue
+        if s.startswith('ahat', i): atoms.append(('hat','a')); i+=4; continue
         m=re.match(r'向量([A-Za-z]{2})', s[i:])
         if m:
             atoms.append(('vec', m.group(1))); i += 2+len(m.group(1)); continue
@@ -48,6 +50,10 @@ def tokenize(s):
 
 BOUNDARY = set(' =+−-<>≤≥≠≈∈∪∩·×÷~')
 PUNCT = set('，。；：、！？,;:')
+
+def is_cjk(ch):
+    o=ord(ch)
+    return (0x4e00<=o<=0x9fff) or (0x3400<=o<=0x4dbf) or (0x3000<=o<=0x303f) or (0xff00<=o<=0xffef)
 
 def left_operand(out):
     i=len(out)-1
@@ -73,7 +79,7 @@ def left_operand(out):
                 while j>=0 and not (isinstance(out[j],str) and out[j]=='|'): j-=1
                 if j<0: break
                 i=j-1; continue
-            if ch.isspace() or ch in BOUNDARY or ch in PUNCT: break
+            if ch.isspace() or ch in BOUNDARY or ch in PUNCT or is_cjk(ch): break
         i-=1
     return out[i+1:]
 
@@ -90,7 +96,7 @@ def right_operand(atoms, start):
             if ch in ')]}':
                 if depth==0: break
                 depth-=1; res.append(at); k+=1; continue
-            if depth==0 and (ch.isspace() or ch in BOUNDARY or ch in PUNCT): break
+            if depth==0 and (ch.isspace() or ch in BOUNDARY or ch in PUNCT or is_cjk(ch)): break
         res.append(at); k+=1
     return res,k
 
@@ -173,7 +179,7 @@ def md_of(text):
                     else: break
                 elif ch in '([{':
                     break
-                elif ch.isspace() or ch in BOUNDARY or ch in PUNCT:
+                elif ch.isspace() or ch in BOUNDARY or ch in PUNCT or is_cjk(ch):
                     break
                 else:
                     out.pop(); base=ch+base
@@ -223,6 +229,8 @@ while i < len(lines):
         md.append('\n'.join(t))
     elif ln.strip()=='':
         i+=1
+    elif ln.startswith('![') and '](' in ln:
+        md.append(ln); i+=1
     else:
         parts=ln.split('**'); segs=[]
         for idx,p in enumerate(parts):

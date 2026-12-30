@@ -3,7 +3,8 @@ const render=fs.readFileSync('renderdata.txt','utf8');
 const scripts=[0,1].map(i=>fs.readFileSync('waf_script_'+i+'.js','utf8'));
 const cookies={};
 const doc={};
-const loc={href:'https://www.zxxk.com/soft/56373386.html',protocol:'https:',host:'www.zxxk.com',hostname:'www.zxxk.com',pathname:'/soft/56373386.html',search:'',hash:'',reload:()=>{console.error('reload');},replace:()=>{},assign:()=>{}};
+const _u=new URL(process.argv[2]||'https://www.zxxk.com/soft/56373386.html');
+const loc={href:_u.href,protocol:_u.protocol,host:_u.host,hostname:_u.hostname,pathname:_u.pathname,search:_u.search,hash:_u.hash,reload:()=>{console.error('reload');},replace:()=>{},assign:()=>{}};
 const document={
   getElementById:(id)=> id==='renderData' ? {innerHTML:render} : {innerHTML:'',value:''},
   get cookie(){return Object.entries(cookies).map(([k,v])=>k+'='+v).join('; ');},

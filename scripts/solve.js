@@ -3,7 +3,8 @@ const code=fs.readFileSync('challenge.js','utf8');
 const cfg=JSON.parse(process.argv[2]);
 const cookies=[];
 let cookieStr='';
-const loc={host:'www.zxxk.com',protocol:'https:',href:'https://www.zxxk.com/soft/56373386.html',reload:()=>{}};
+const _u=new URL(cfg.href||'https://www.zxxk.com/soft/56373386.html');
+const loc={host:_u.host,protocol:_u.protocol,href:_u.href,reload:()=>{}};
 const document={
   getElementById:(id)=>({value: id==='parm_0'?String(cfg.p0):String(cfg.p1)}),
   documentElement:{clientWidth:cfg.w,clientHeight:cfg.h},
