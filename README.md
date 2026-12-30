@@ -38,3 +38,9 @@ python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
 ## 注意
 
 仅用于抓取公开可访问的页面与预览内容；付费资源需要登录/购买，技能里说明了匿名访问的边界（download 接口 401，preview 只给预览页）。
+
+## 网络与限速
+
+- 用中国大陆可直连 zxxk.com 的网络（手机流量 / 国内宽带 / 国内机房直连）；不要用海外代理或国外 IP（会 403 / 超时 / 弹滑块）
+- 串行请求、不要并发；`zxxk_fetch.py` 默认每个请求间隔 1.5 秒（`ZXXK_DELAY` 可调）
+- 不要用代理池 / 换 IP 轮询；被滑块验证码拦住就停
