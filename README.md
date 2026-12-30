@@ -9,6 +9,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
   - `zxxk_fetch.py` — 端到端抓取：过挑战 → signInfo → info/preview/text/html-preview-content → 其他版本 → 下载预览图
   - `build_docx.py` — 源文本（标记语法）→ `$...$` LaTeX → pandoc → 完整 .docx（OMML 原生公式、表格、标题）
   - `check_completeness.py` — 完整性验收：题号、答案数、解析数、docx 公式数/表格数
+  - `check_pages.py` — 页数核对：每份文件拿到 X/共 Y 页、页码连续、重复内容
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
@@ -43,4 +44,4 @@ python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
 
 - 用中国大陆可直连 zxxk.com 的网络（手机流量 / 国内宽带 / 国内机房直连）；不要用海外代理或国外 IP（会 403 / 超时 / 弹滑块）
 - 串行请求、不要并发；`zxxk_fetch.py` 默认每个请求间隔 1.5 秒（`ZXXK_DELAY` 可调）
-- 不要用代理池 / 换 IP 轮询；被滑块验证码拦住就停
+- 不要用代理池 / 换 IP 轮询；被滑块验证码拦住不要停，退避等待后重试（清 cookie 重走挑战）

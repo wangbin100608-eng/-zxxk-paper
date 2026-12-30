@@ -42,7 +42,7 @@ description: 抓取学科网（zxxk.com）**试卷 Word 页**（/soft/<id>.html�
 里的其他版本再调 text 和 preview → 下载预览图。产出：
 `page.html`、`info.json`、`preview.json`、`text.json`、`html_preview.json`、
 `text_<其他版本>.json`、`preview_<其他版本>.json`、`images/*.svg|jpg`。
-若出现 `sceneId` + `aliyun_waf` 的滑块验证码页，说明被风控拦住，停止并如实说明。
+若出现 `sceneId` + `aliyun_waf` 的滑块验证码页：**不要停**，按退避等待重试（脚本 `fetch_page()` 默认最多 6 次，10s/20s/30s…，每次清 cookie 重走挑战），直到拿到页面；拿到后再继续后面的接口。
 
 依赖：node（跑 solve.js / waf_run.js）、python3 + openssl（signer.py 做 AES-128-CBC 解密）。
 
@@ -65,7 +65,7 @@ description: 抓取学科网（zxxk.com）**试卷 Word 页**（/soft/<id>.html�
 
 - 用**中国大陆可直连 zxxk.com 的网络**（手机流量 / 国内宽带 / 国内机房直连）。**不要用国外 VPS 或海外代理节点**——国外 IP 访问学科网会 403 / 超时 / 弹滑块，抓不到还浪费请求。
 - **串行请求，不要并发**：不要多线程/异步并发打同一接口，不要对同一 documentId 反复重抓；`scripts/zxxk_fetch.py` 默认每个请求间隔 1.5 秒（环境变量 `ZXXK_DELAY` 可调，别调太小）。
-- 不要用代理池 / 换 IP 轮询；被 `sceneId` 滑块验证码拦住就停下来，过一会再试或如实告知用户。
+- 不要用代理池 / 换 IP 轮询；被 `sceneId` 滑块验证码拦住**不要停**：退避等待后重试（清 cookie 重走挑战），直到拿到页面。目标是拿到完整试卷，不是被拦一次就放弃。
 - 一次任务只需：1 次页面、1 次 signInfo、1 次 info、1 次 preview、1 次 text、1 次 html-preview-content、每个其他版本各 2 次、每个预览图 1 次。别多打。
 
 ## 接口速查（均带 Referer: https://m.zxxk.com/soft/<id>.html、X-Requested-With、xkw-sign）
@@ -80,6 +80,15 @@ description: 抓取学科网（zxxk.com）**试卷 Word 页**（/soft/<id>.html�
 签名：`data_str` = GET 参数按 `key|value` 排序后用 `||` 连接（如 `documentId|56373386||fullPreview|true`）；
 `xkw-sign = appId + '-' + ts + '-' + md5(appId+'&'+ts+'&'+data_str+'&'+secret明文)`；
 secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出（`scripts/signer.py` 已实现）。
+
+## 页数与去重（必须核对）
+
+- `preview.result[]` 每个文件都有 `pageCount`（总页数）和 `previewCount`（公开预览页数）；`images[]` 是已签名的预览页 URL。
+- 下载后按 `fileId + 页码` 命名（页码从 URL 末尾 `/<n>.svg|jpg` 解析，如 `88725269_01.svg`），写入 `manifest.json`：
+  `files[]`（pageCount / previewCount / fetched）、`pages[]`（fileId、page、file、bytes、sha256）、`duplicates[]`。
+- **去重**：同一页被不同来源/版本拿到时按 sha256 去重，只保留一份，重复的记在 `duplicates` 里。
+- 交付说明里写清楚：每个文件 拿到 X 页 / 共 Y 页（`fetched / pageCount`），未拿到的页属于付费下载部分。
+- `scripts/check_pages.py out/manifest.json` 可以核对：每份文件的页数是否齐全、页码是否连续不重、是否有重复内容。
 
 ## 还原成「完整可读」内容（关键步骤）
 

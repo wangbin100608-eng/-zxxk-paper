@@ -4,7 +4,7 @@
 抓取学科网资料页：过两层 JS 挑战 → 取 documentId → 调预览/文字/HTML预览/文档信息接口 → 下载预览图。
 依赖：同目录 fetchlib.py、signer.py、solve.js、waf_run.js（node + openssl）。
 """
-import sys, os, re, json, subprocess, time, urllib.request, urllib.error
+import sys, os, re, json, subprocess, time, hashlib, urllib.request, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -19,6 +19,21 @@ except ValueError:
 
 def pause():
     time.sleep(DELAY)
+
+def fetch_page(url, retries=6):
+    """拿页面：被滑块拦住不要停，退避重试、清 cookie 重走挑战，直到拿到。"""
+    for attempt in range(retries):
+        page = fetchlib.get(url)
+        if page:
+            return page
+        wait = min(60, 10 * (attempt + 1))
+        print(f'被验证码拦住，{wait}s 后重试（{attempt+1}/{retries}）', flush=True)
+        time.sleep(wait)
+        try:
+            fetchlib.cj.clear()
+        except Exception:
+            pass
+    return None
 
 def api(si, path, params, referer):
     parts = sorted(f'{k}|{v}' for k, v in params.items())
@@ -48,10 +63,10 @@ def main():
         print('URL 里没有 /soft/<id>.html'); return
     doc = m.group(1)
 
-    page = fetchlib.get(url)
+    page = fetch_page(url)
     pause()
     if not page:
-        print('被验证码拦住，停止'); return
+        print('多次重试仍被验证码拦住，先保存已有结果，稍后再跑'); return
     open(os.path.join(out, 'page.html'), 'w', encoding='utf-8').write(page)
     print('page', len(page))
 
@@ -109,17 +124,38 @@ def main():
         pause()
         open(os.path.join(out, f'preview_{v}.json'), 'w', encoding='utf-8').write(body)
 
-    # 下载预览图
+    # 下载预览图（按页码命名 + sha256 去重 + manifest）
     os.makedirs(os.path.join(out, 'images'), exist_ok=True)
-    for i, (fid, u) in enumerate(img_urls, 1):
-        try:
-            req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36'})
-            d = urllib.request.urlopen(req, timeout=30).read()
-            ext = '.svg' if b'<svg' in d[:300] else ('.jpg' if d[:2] == b'\xff\xd8' else '.png')
-            open(os.path.join(out, 'images', f'{fid}_{i}{ext}'), 'wb').write(d)
-            pause()
-        except Exception as e:
-            print('img err', fid, e)
+    manifest = {'documentId': doc, 'files': [], 'pages': [], 'duplicates': []}
+    seen_hash = {}
+    for f in pv.get('result', []):
+        fid = f.get('fileId'); imgs = f.get('images', [])
+        rec = {'fileId': fid, 'fileName': f.get('fileName'), 'type': f.get('type'),
+               'pageCount': f.get('pageCount'), 'previewCount': f.get('previewCount'), 'fetched': 0}
+        manifest['files'].append(rec)
+        for idx, u in enumerate(imgs, 1):
+            pm = re.search(r'/(\d+)\.[a-z]+(?:\?|$)', u)
+            page_no = int(pm.group(1)) if pm else idx
+            try:
+                req = urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36'})
+                d = urllib.request.urlopen(req, timeout=30).read()
+                h = hashlib.sha256(d).hexdigest()
+                if h in seen_hash:
+                    manifest['duplicates'].append({'fileId': fid, 'page': page_no, 'same_as': seen_hash[h]})
+                    pause(); continue
+                seen_hash[h] = f'{fid}_{page_no:02d}'
+                ext = '.svg' if b'<svg' in d[:300] else ('.jpg' if d[:2] == b'\xff\xd8' else '.png')
+                fn = f'{fid}_{page_no:02d}{ext}'
+                open(os.path.join(out, 'images', fn), 'wb').write(d)
+                rec['fetched'] += 1
+                manifest['pages'].append({'fileId': fid, 'page': page_no, 'file': fn, 'bytes': len(d), 'sha256': h})
+                pause()
+            except Exception as e:
+                print('img err', fid, page_no, e)
+    for rec in manifest['files']:
+        print(f"file {rec['fileId']} {rec['fileName']}: pageCount={rec['pageCount']} previewCount={rec['previewCount']} fetched={rec['fetched']}")
+    json.dump(manifest, open(os.path.join(out, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('pages', len(manifest['pages']), 'duplicates', len(manifest['duplicates']))
     print('done ->', out)
 
 if __name__ == '__main__':
