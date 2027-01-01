@@ -10,6 +10,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
   - `build_docx.py` — 源文本（标记语法）→ `$...$` LaTeX → pandoc → 完整 .docx（OMML 原生公式、表格、标题）
   - `check_completeness.py` — 完整性验收：题号、答案数、解析数、docx 公式数/表格数
   - `check_pages.py` — 页数核对：每份文件拿到 X/共 Y 页、页码连续、重复内容
+  - `split_text.py` — 把 text 接口的「原卷+解析」拼接文本拆成原卷.txt / 解析版.txt
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）

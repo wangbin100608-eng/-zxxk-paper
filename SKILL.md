@@ -130,6 +130,28 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 - 后面页没有图：只能靠 text 接口的题目文字 + 解析里的提示 + 数学自洽性反推（如第 18 题定义 `S_{n+1}^{k}−S_{n}^{k}=λa_{n+1}^{k}`、第 19 题 `S_{n}=64/[(n+1)^{2}(n+3)^{2}]`），推出来的要在交付说明里注明「还原」
 - 有些卷 `paperMoreVersion` 只有文字版两个版本、没有「图片版」，别假设一定有 OCR 文本
 
+### 标准试卷 Word 的输出规范（原卷 / 解析分开）
+
+用户说「标准试卷格式 Word」时，要的是**排版好的试卷**，不是「预览页截图 + 接口原文」：
+
+- 结构：标题 → 说明（总分/时间）→ 一、选择题（题干 + A/B/C/D）→ 二、多选题 → 三、填空题（横线）→ 四、解答题（(1)(2) 小问）→ 表格（列联表/参考数据）→ 题目配图
+- **原卷 docx 只放题目**（+选项/表格/图），不含答案和解析；**解析 docx** 放题目 +【答案】+【解析】+【分析】+【详解】
+- 公式：`build_docx.py` 的 `$...$` → Word 原生 OMML，不要留 `a/b`、`^`、`_` 原文
+- 图片：题目配图从 `html_preview_content` 的 base64 图或预览页裁剪；**不要把整页预览截图当正文**
+- 拆分：`scripts/split_text.py out/text.json` 把 txtContent 拆成 `原卷.txt` / `解析版.txt`
+  （txtContent 是「原卷 + 解析版」首尾相接，直接整段贴进 docx 会让原卷带答案）
+- 页数写实际值：`preview.json` 里每份文件自己的 `pageCount / previewCount`，不要写死「前 3 页」
+
+### text 接口返回很短时（如只有 ~2000 字、没有【答案】）
+
+先别下「只能抓前段」的结论，按顺序查：
+
+1. `info.json` 的 `fileType` 和 `paperMoreVersion`：有没有别的版本（「文字版-含答案解析」）的 documentId，换它调 text；
+2. `preview.json` 里 `type` 是 `word` 还是 `pdf`、`pageCount` / `previewCount` 是多少；
+3. `html_preview_content` 有没有内容；
+4. text 调用的 `stageId` 是否用了 info 里的 `stageId`（不是写死 4）；
+5. 以上都试过仍短 → 在说明里写清缺哪几题/哪几页，不要编造。
+
 ### 输出
 
 - **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`
