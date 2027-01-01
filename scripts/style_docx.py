@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""style_docx.py <in.docx> [out.docx]
+把 pandoc 生成的 docx 套成「学科网原卷」版式（对照预览 SVG 量出来的参数）：
+  A4；页边距 上 2.5 / 下 2.3 / 左右 1.9 cm
+  正文：宋体（西文 Times New Roman）10.5pt（五号），1.5 倍行距，段前段后 0
+  大标题：宋体加粗 16pt（三号）居中；小节标题（一、二、三、四）：宋体加粗 10.5pt
+  表格：黑色细边框
+依赖 python-docx（pip install python-docx）
+"""
+import sys
+from docx import Document
+from docx.shared import Pt, Cm, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
+
+def _set_font(obj, size=None, bold=None, color=(0, 0, 0), east='宋体', ascii_font='Times New Roman'):
+    f = obj.font
+    f.name = ascii_font
+    rpr = obj.element.get_or_add_rPr()
+    rfonts = rpr.find(qn('w:rFonts'))
+    if rfonts is None:
+        rfonts = OxmlElement('w:rFonts'); rpr.append(rfonts)
+    for attr in ('w:asciiTheme', 'w:hAnsiTheme', 'w:eastAsiaTheme', 'w:cstheme'):
+        if rfonts.get(qn(attr)) is not None:
+            del rfonts.attrib[qn(attr)]
+    rfonts.set(qn('w:ascii'), ascii_font)
+    rfonts.set(qn('w:hAnsi'), ascii_font)
+    rfonts.set(qn('w:eastAsia'), east)
+    rfonts.set(qn('w:cs'), ascii_font)
+    if size is not None: f.size = Pt(size)
+    if bold is not None: f.bold = bold
+    if color is not None:
+        f.color.rgb = RGBColor(*color)
+        c = rpr.find(qn('w:color'))
+        if c is not None:
+            for attr in ('w:themeColor', 'w:themeShade', 'w:themeTint'):
+                if c.get(qn(attr)) is not None:
+                    del c.attrib[qn(attr)]
+
+def _borders(table):
+    tblPr = table._tbl.tblPr
+    borders = OxmlElement('w:tblBorders')
+    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+        el = OxmlElement(f'w:{edge}')
+        el.set(qn('w:val'), 'single'); el.set(qn('w:sz'), '4')
+        el.set(qn('w:space'), '0'); el.set(qn('w:color'), '000000')
+        borders.append(el)
+    tblPr.append(borders)
+
+
+import re as _re
+_MARK = _re.compile(r'\[\[(/?)([duwb])\]\]')
+
+def _apply_markers(par):
+    """源文本里的 [[d]]..[[/d]] 着重号、[[u]] 下划线、[[w]] 波浪线、[[b]] 加粗。"""
+    from copy import deepcopy
+    for run in list(par.runs):
+        t = run.text
+        if '[[' not in t or not _MARK.search(t):
+            continue
+        state = set(); segs = []; pos = 0
+        for m in _MARK.finditer(t):
+            if m.start() > pos:
+                segs.append((t[pos:m.start()], set(state)))
+            closing, kind = m.group(1) == '/', m.group(2)
+            if closing: state.discard(kind)
+            else: state.add(kind)
+            pos = m.end()
+        if pos < len(t):
+            segs.append((t[pos:], set(state)))
+        if not segs:
+            continue
+        r = run._r
+        parent = r.getparent()
+        idx = list(parent).index(r)
+        parent.remove(r)
+        for i, (seg, st) in enumerate(segs):
+            if not seg:
+                continue
+            nr = deepcopy(r)
+            for el in nr.findall(qn('w:t')):
+                nr.remove(el)
+            te = OxmlElement('w:t'); te.set(qn('xml:space'), 'preserve'); te.text = seg
+            nr.append(te)
+            rpr = nr.find(qn('w:rPr'))
+            if rpr is None:
+                rpr = OxmlElement('w:rPr'); nr.insert(0, rpr)
+            if 'd' in st:
+                em = OxmlElement('w:em'); em.set(qn('w:val'), 'dot'); rpr.append(em)
+            if 'u' in st:
+                u = OxmlElement('w:u'); u.set(qn('w:val'), 'single'); rpr.append(u)
+            if 'w' in st:
+                u = OxmlElement('w:u'); u.set(qn('w:val'), 'wave'); rpr.append(u)
+            if 'b' in st:
+                rpr.append(OxmlElement('w:b'))
+            parent.insert(idx, nr); idx += 1
+
+def style_docx(path, out=None):
+    doc = Document(path)
+    for sec in doc.sections:
+        sec.page_width = Cm(21.0); sec.page_height = Cm(29.7)
+        sec.top_margin = Cm(2.5); sec.bottom_margin = Cm(2.3)
+        sec.left_margin = Cm(1.9); sec.right_margin = Cm(1.9)
+
+    styles = {st.name: st for st in doc.styles}
+    for name in ('Normal', 'Body Text', 'First Paragraph', 'Compact'):
+        st = styles.get(name)
+        if st is None: continue
+        _set_font(st, size=10.5, bold=False)
+        pf = st.paragraph_format
+        pf.line_spacing = 1.5
+        pf.space_before = Pt(0); pf.space_after = Pt(0)
+    for name, size, align in (('Heading 1', 16, WD_ALIGN_PARAGRAPH.CENTER),
+                              ('Title', 16, WD_ALIGN_PARAGRAPH.CENTER),
+                              ('Heading 2', 10.5, WD_ALIGN_PARAGRAPH.LEFT),
+                              ('Heading 3', 10.5, WD_ALIGN_PARAGRAPH.LEFT)):
+        st = styles.get(name)
+        if st is None: continue
+        _set_font(st, size=size, bold=True)
+        st.paragraph_format.alignment = align
+        st.paragraph_format.space_before = Pt(0)
+        st.paragraph_format.space_after = Pt(0)
+        st.paragraph_format.line_spacing = 1.5
+    if 'Block Text' in styles:
+        _set_font(styles['Block Text'], size=10.5, bold=False)
+
+    # 段落级：去掉标题样式自带的大间距；正文不缩进（原卷题干左对齐）
+    for p in doc.paragraphs:
+        _apply_markers(p)
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        p.paragraph_format.line_spacing = 1.5
+    for t in doc.tables:
+        _borders(t)
+
+    doc.save(out or path)
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        print(__doc__); sys.exit(0)
+    style_docx(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)
+    print('styled', sys.argv[1])

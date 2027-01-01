@@ -245,3 +245,9 @@ open(OUT_MD,'w',encoding='utf-8').write(mdtext)
 print('md', len(mdtext), 'math $ count', mdtext.count('$'))
 subprocess.run(['pandoc', OUT_MD, '-o', OUT_DOCX, '--from=markdown+tex_math_dollars+pipe_tables'], check=True)
 print('docx written', OUT_DOCX)
+try:
+    import style_docx
+    style_docx.style_docx(OUT_DOCX)
+    print('styled (exam layout)')
+except Exception as e:
+    print('style skipped:', e)

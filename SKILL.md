@@ -152,6 +152,26 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 4. text 调用的 `stageId` 是否用了 info 里的 `stageId`（不是写死 4）；
 5. 以上都试过仍短 → 在说明里写清缺哪几题/哪几页，不要编造。
 
+### Word 版式（对照原卷预览 SVG 量出来）
+
+预览 SVG 的 `viewBox="0 0 793 1122"`（1px ≈ 0.265mm），版式可以直接量：
+
+| 项 | SVG 值 | Word 值 |
+| --- | --- | --- |
+| 页面 | 793×1122 | A4 21×29.7cm |
+| 左右边距 | 72px | 1.9cm |
+| 上边距 | 标题基线 ~116px | 2.5cm |
+| 正文 | SimSun 14px | 宋体 + Times New Roman 10.5pt（五号） |
+| 标题 | SimSun bold 21px | 宋体加粗 16pt（三号），居中 |
+| 命题/审卷行 | 16px | 宋体 12pt，居中 |
+| 行距 | 31.2px | 1.5 倍 |
+| 选项 | A/B/C/D 各一行 | 左对齐，不缩进 |
+
+- `build_docx.py` 生成后会自动调用 `style_docx.py` 套版式（需要 `pip install python-docx`）；单独跑：`python3 scripts/style_docx.py 完整试卷.docx`
+- 标题按原卷分行更接近原样：`# 学校` / `# 学年+考试名` / `# 学科试卷`，三行都居中 16pt 加粗
+- 语文卷的加点字着重号、下划线：用 Word 的着重号（`w:em` val="dot"）和 `w:u` 下划线，在源文本里用标记或在 style_docx 里按标记加；没有标记就保留原文、在说明里注明
+- 表格用黑色细边框；不要把整页预览 SVG 截图当正文（那是「丑」的主要来源）
+
 ### 输出
 
 - **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`

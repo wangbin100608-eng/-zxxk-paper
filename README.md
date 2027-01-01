@@ -11,6 +11,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
   - `check_completeness.py` — 完整性验收：题号、答案数、解析数、docx 公式数/表格数
   - `check_pages.py` — 页数核对：每份文件拿到 X/共 Y 页、页码连续、重复内容
   - `split_text.py` — 把 text 接口的「原卷+解析」拼接文本拆成原卷.txt / 解析版.txt
+  - `style_docx.py` — 按原卷 SVG 版式套 Word：A4、边距、宋体 10.5pt、标题 16pt 加粗、1.5 倍行距、着重号/下划线标记
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
@@ -28,6 +29,7 @@ git clone https://github.com/wangbin100608-eng/-zxxk-paper.git ~/.dsh/skills/zxx
 - Python 3 + openssl（`signer.py` 用 openssl 做 AES-128-CBC 解密）
 - `pandoc`（`build_docx.py` 生成 Word 用；`apt-get install -y pandoc`）
 - 可选：`fonttools`、`brotli`、`pillow`（手写版式渲染）
+- `python-docx`（`style_docx.py` 套 Word 版式用；`pip install python-docx`）
 
 ## 用法
 
