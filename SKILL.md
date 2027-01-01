@@ -305,6 +305,7 @@ python3 scripts/check_pages.py out/manifest.json
 | `draw_figs_example.py` | 缺图补画示例：matplotlib 画第 8 题解析图、第 9 题韦恩图、第 16 题椭圆图 |
 | `verify_figs_example.py` | 补图核验示例：断言几何条件（弦长/中点/垂直/轨迹/切线/面积） |
 | `zujuan_fetch.py` | 组卷网（zujuan.xkw.com）抓取：Playwright 过 WAF → `__NUXT__` 取题目/答案/解析 → 图片 → paper.json/paper.html |
+| `zujuan_build_docx.py` | 组卷网 paper.json → Word：拍平选项表格、换本地图、`<br/>` 换段落、pandoc + style_docx |
 | `html_preview_docx.py` | html-preview-content（base64 公式图/配图）→ 去水印 → pandoc → docx → 套版式 |
 
 ## 16. 组卷网（zujuan.xkw.com）试卷页
@@ -334,6 +335,18 @@ python3 scripts/check_pages.py out/manifest.json
 - 题号是 `quesList` 顺序；题组用 `quesChildNum` 表示
 - 公式是图片（img.xkw.com），不是 OMML；要转 Word 时按第 9 节补图 / 第 8 节还原
 - 答案 / 解析是 HTML 片段（`<br/>` 分隔），需清洗后再进 `build_docx.py`
+
+
+### 16.1 组卷网 → Word（zujuan_build_docx.py）
+
+`python3 scripts/zujuan_build_docx.py <zujuan_out_dir>`
+
+- 读 `paper.json` 的 `quesList`：每题为「题号（题型）+ 题文 + 【答案】 + 解析」
+- **选项表格要拍平**：组卷网选项放在 `<table name="optionsTable">` 里，pandoc 直接转会变成歪表格，先把每个表格的 `<td>` 用全角空格连成一行
+- **图片换成本地**：`img src` 换成 `images/<sha256(url)[:16]><.png/.jpg>`（`zujuan_fetch.py` 的命名规则），否则 Word 里图会丢
+- **`<br/>` 换段落**：解析里 `<br/>` 若保留在同一段，两端对齐会把「【解析】」这类短行拉开；替换成 `</p><p>`
+- 再用 pandoc `--from=html --resource-path <dir>` 转 docx，`style_docx` 套版式
+- 完成后核对：题组数 = 有答案数 = 有解析数；`<img>` 引用都能在 `images/` 找到（缺图 0）
 
 ## 17. 试卷归档（GitHub「试卷」目录）
 
