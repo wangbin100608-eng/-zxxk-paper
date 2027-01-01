@@ -138,6 +138,12 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 - 参考脚本：`scripts/draw_figs_example.py`
 - 插入源文本：`![](figs/fig8.png){width=6.2cm}`（pandoc 支持 `{width=...}`），`style_docx.py` 会把图片段落居中并按版心缩放
 - **交付说明里注明哪些图是 AI 重画的**（不是原卷图），并核对与题意、答案一致
+- **图的严谨性（必须）**：每个点、每条线都要由题目条件算出坐标，不能目测摆放；画完用断言核验，参考 `scripts/verify_figs_example.py`：
+  - 第 8 题：|AB|=2√2、A/B 在圆 C 上、M 是 AB 中点、CM⊥AB、P 在轨迹圆（圆心 (3,3) r=2√2）、|PM|=3√2、|PA+PB|=6√2
+  - 第 16 题：N 在椭圆上、l 与椭圆联立 Δ=0、BF 斜率 1、△BFN 面积 = 3(√3−1)/2、M 是 BF 中点
+  - 第 9 题：A∩B=∅ 时阴影 = A∪B̄ = B̄
+- 图上标出关键关系：直角标记（CM⊥AB）、等长标记（AM=MB、BM=MF）、轨迹虚线圆；标号不要压线
+
 
 ### 8.4 text 接口返回很短时（如只有 ~2000 字、没有【答案】）
 
