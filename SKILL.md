@@ -141,6 +141,14 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 4. text 调用的 `stageId` 是否用了 info 里的 `stageId`（不是写死 4）
 5. 以上都试过仍短 → 在说明里写清缺哪几题/哪几页，不要编造
 
+### 8.5 文字接口没图：用 html-preview-content 直接转 Word（保留原图）
+
+- 文字接口把公式和配图都丢了；`html_preview_content` 返回的 HTML 里公式与配图都是 **base64 图片**，是前几页原卷的完整排版
+- 用 `scripts/html_preview_docx.py out/html_preview.json 原卷_带图.docx`：去页眉页脚 div、去 ≤5px 的水印图、去「学科网（北京）股份有限公司」文本 → pandoc html→docx → `style_docx` 套版式
+- **坑**：所有公式图的 `alt` 都是「学科网(www.zxxk.com)…」，**不能按 alt 过滤**，否则整页图全被删光；要按宽高过滤水印（≤5px）
+- 前几页之外的题（如 59501527 的第 11–15 题）用 python-docx 追加 `text.json` 的原卷文字，再 `style_docx` 一次
+- 实测 59501527：html 预览给第 1–10 题（15 张公式/配图），第 11–15 题在预览外只有文字；整卷原卷 3 页 Word 带图正常
+
 ## 9. 缺图补画（AI 补图）
 
 **什么时候补**：预览页 / 其他版本没覆盖到的图（多在解析后半页），源文本里有「如图所示」「如图」「韦恩图」等字样但原图拿不到时。原图优先从 `html-preview-content` 的 base64、预览页 SVG 里取，取不到才补画。
@@ -288,6 +296,7 @@ python3 scripts/check_pages.py out/manifest.json
 | `draw_figs_example.py` | 缺图补画示例：matplotlib 画第 8 题解析图、第 9 题韦恩图、第 16 题椭圆图 |
 | `verify_figs_example.py` | 补图核验示例：断言几何条件（弦长/中点/垂直/轨迹/切线/面积） |
 | `zujuan_fetch.py` | 组卷网（zujuan.xkw.com）抓取：Playwright 过 WAF → `__NUXT__` 取题目/答案/解析 → 图片 → paper.json/paper.html |
+| `html_preview_docx.py` | html-preview-content（base64 公式图/配图）→ 去水印 → pandoc → docx → 套版式 |
 
 ## 16. 组卷网（zujuan.xkw.com）试卷页
 
