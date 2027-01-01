@@ -28,11 +28,28 @@ def wrap_bare(html):
 def build(d, out):
     paper = json.load(open(os.path.join(d, 'paper.json'), encoding='utf-8'))
     qs = paper.get('quesList') or []
-    h = ['<!doctype html><meta charset="utf-8">', '<h1>%s</h1>' % (paper.get('title') or '')]
+    title = (paper.get('title') or '').strip()
+    h = ['<!doctype html><meta charset="utf-8">']
+    m = re.match(r'^(.*?)(\d{4}[-~～]\d{4}.*?)((?:语文|数学|英语|物理|化学|生物|政治|历史|地理)(?:试卷|试题))$', title)
+    if m:
+        for g in m.groups(): h.append('<h1>%s</h1>' % g)
+    else:
+        h.append('<h1>%s</h1>' % title)
+    CN = '一二三四五六七八九十'
+    last_type = None; sec = 0
     for i, q in enumerate(qs, 1):
         typ = (q.get('quesType') or {}).get('name', '')
-        h.append('<p><b>%d.（%s）</b></p>' % (i, typ))
+        if typ and typ != last_type:
+            sec += 1
+            h.append('<h2>%s、%s</h2>' % (CN[sec-1] if sec <= 10 else str(sec), typ))
+            last_type = typ
         body = map_img(flatten_tables(q.get('quesBody') or ''), d)
+        body = body.strip()
+        if body.startswith('<p'):
+            k = body.find('>')
+            body = body[:k+1] + '<b>%d.</b> ' % i + body[k+1:]
+        else:
+            body = '<p><b>%d.</b> %s</p>' % (i, body)
         h.append(wrap_bare(body))
         ans = (q.get('quesAnswer') or '').replace('<br/>', '\n').replace('<br />', '\n')
         ans = re.sub(r'<[^>]+>', '', ans).strip()
