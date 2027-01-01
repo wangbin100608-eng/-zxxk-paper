@@ -97,6 +97,53 @@ def _apply_markers(par):
                 rpr.append(OxmlElement('w:b'))
             parent.insert(idx, nr); idx += 1
 
+
+def _add_field(par, instr, placeholder='1'):
+    r = par.add_run()
+    f1 = OxmlElement('w:fldChar'); f1.set(qn('w:fldCharType'), 'begin')
+    it = OxmlElement('w:instrText'); it.set(qn('xml:space'), 'preserve'); it.text = instr
+    f2 = OxmlElement('w:fldChar'); f2.set(qn('w:fldCharType'), 'separate')
+    t = OxmlElement('w:t'); t.text = placeholder
+    f3 = OxmlElement('w:fldChar'); f3.set(qn('w:fldCharType'), 'end')
+    for el in (f1, it, f2, t, f3):
+        r._r.append(el)
+    return r
+
+def _split_title(doc):
+    """把首个 Heading 1（整卷标题）按「学校 / 学年+考试名+年级 / 学科试卷」拆成三行居中。"""
+    import re
+    for p in doc.paragraphs:
+        if p.style is not None and (p.style.name == 'Heading 1'):
+            t = p.text.strip()
+            if '学年' in t and ('试卷' in t or '试题' in t):
+                toks = t.split()
+                if len(toks) >= 3:
+                    l1, l3, l2 = toks[0], toks[-1], ''.join(toks[1:-1])
+                    for r in list(p.runs):
+                        r._r.getparent().remove(r._r)
+                    r1 = p.add_run(l1); r1.add_break()
+                    r2 = p.add_run(l2); r2.add_break()
+                    p.add_run(l3)
+                    for r in p.runs:
+                        _set_font(r, size=16, bold=True)
+            break
+
+def _footer(doc):
+    for sec in doc.sections:
+        f = sec.footer
+        f.is_linked_to_previous = False
+        par = f.paragraphs[0] if f.paragraphs else f.add_paragraph()
+        for r in list(par.runs):
+            r._r.getparent().remove(r._r)
+        par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = par.add_run('第 ')
+        _add_field(par, ' PAGE ', '1')
+        par.add_run(' 页 / 共 ')
+        _add_field(par, ' NUMPAGES ', '1')
+        par.add_run(' 页')
+        for rr in par.runs:
+            _set_font(rr, size=10.5, bold=False)
+
 def style_docx(path, out=None):
     doc = Document(path)
     for sec in doc.sections:
@@ -134,6 +181,8 @@ def style_docx(path, out=None):
         p.paragraph_format.line_spacing = 1.5
     for t in doc.tables:
         _borders(t)
+    _split_title(doc)
+    _footer(doc)
 
     doc.save(out or path)
 
