@@ -13,6 +13,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
   - `split_text.py` — 把 text 接口的「原卷+解析」拼接文本拆成原卷.txt / 解析版.txt
   - `style_docx.py` — 按原卷 SVG 版式套 Word：A4、边距、宋体 10.5pt、标题 16pt 加粗、1.5 倍行距、着重号/下划线标记
   - `draw_figs_example.py` — 缺图时按题意用 matplotlib 重画（第 8 题解析图、韦恩图、椭圆图示例）
+  - `zujuan_fetch.py` — 组卷网（zujuan.xkw.com）抓取：Playwright 过 WAF → __NUXT__ 取题目/答案/解析 → 图片 → paper.json/paper.html
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
@@ -62,6 +63,16 @@ python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
 python3 scripts/check_completeness.py out/text.json readable_src.txt 完整试卷.docx
 python3 scripts/check_pages.py out/manifest.json
 ```
+
+## 组卷网（zujuan.xkw.com）
+
+```bash
+python3 scripts/zujuan_fetch.py "https://zujuan.xkw.com/<bankId>p<paperId>.html" zujuan_out
+```
+
+用 Playwright 无头 Chromium 过 alicfw + 阿里云 WAF，从 `window.__NUXT__` 的 `data[0].paper.quesList` 取
+`quesBody`（题干 HTML）、`quesAnswer`（【答案】）、`quesParse`（【解析】），图片从 img.xkw.com 下载。
+依赖：`pip install playwright && playwright install chromium`。详见 SKILL.md 第 16 节。
 
 ## 注意
 

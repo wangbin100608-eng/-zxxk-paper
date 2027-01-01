@@ -16,6 +16,8 @@ description: 抓取学科网（zxxk.com）试卷 Word 页（/soft/<id>.html，Wo
 
 不是这类页面（课件、视频、图片版 PDF 等）不要套用：图片版只有 OCR 文字，做不出原样的 Word 试卷。
 
+组卷网（zujuan.xkw.com）的试卷页另见第 16 节。
+
 ## 2. 快速开始（一条命令抓原始数据）
 
 ```bash
@@ -285,3 +287,33 @@ python3 scripts/check_pages.py out/manifest.json
 | `check_pages.py` | 验收：每份文件拿到 X/共 Y 页、页码连续、重复内容 |
 | `draw_figs_example.py` | 缺图补画示例：matplotlib 画第 8 题解析图、第 9 题韦恩图、第 16 题椭圆图 |
 | `verify_figs_example.py` | 补图核验示例：断言几何条件（弦长/中点/垂直/轨迹/切线/面积） |
+| `zujuan_fetch.py` | 组卷网（zujuan.xkw.com）抓取：Playwright 过 WAF → `__NUXT__` 取题目/答案/解析 → 图片 → paper.json/paper.html |
+
+## 16. 组卷网（zujuan.xkw.com）试卷页
+
+组卷网是学科网旗下另一套系统，URL 形如 `https://zujuan.xkw.com/<bankId>p<paperId>.html`（如 `18p2448262.html`，bankId 是学科库编号，18=地理）。
+
+**反爬**：同样先 alicfw（`parm_0`/`parm_1`），然后阿里云 WAF 的 acw 挑战（混淆脚本与 zxxk 不同；`waf_run.js` 算出的 acw_sc__v2 仍被拦）→ 用 **Playwright 无头 Chromium** 打开页面（实测可过，拿到 167KB 页面，标题正常）。
+
+**数据在 `window.__NUXT__`**（`page.evaluate("() => JSON.stringify(window.__NUXT__)")`）→ `data[0].paper`：
+
+- `title`、`year`、`time`、`area`、`grade`、`paperType`、`quesCount`
+- `quesList[]`：`id`、`quesType.name`（单选题 / 综合题 …）、`quesChildNum`（题组小问数）、
+  `quesBody`（HTML，含【题文】、`<img>`）、`quesAnswer`（`【答案】【小题1】B<br/>…`）、
+  `quesParse`（`【解析】【详解】【小题1】…`）、`paperSource`（来源试卷列表）
+- 图片：`https://img.xkw.com/dksih/QBM/editorImg/...png?resizew=NNN`，按 URL 去重下载
+
+**脚本**：
+
+    python3 scripts/zujuan_fetch.py "https://zujuan.xkw.com/18p2448262.html" zujuan_out
+
+产出 `nuxt.json`、`paper.json`、`images/`、`paper.html`（图片改本地路径的可读版）。
+依赖：`pip install playwright && playwright install chromium`。
+
+**与 zxxk/soft 的区别**：
+
+- 没有原卷版 / 解析版两份：一份数据同时含题目（quesBody）、答案（quesAnswer）、解析（quesParse）
+- 题号是 `quesList` 顺序；题组用 `quesChildNum` 表示
+- 公式是图片（img.xkw.com），不是 OMML；要转 Word 时按第 9 节补图 / 第 8 节还原
+- 答案 / 解析是 HTML 片段（`<br/>` 分隔），需清洗后再进 `build_docx.py`
+
