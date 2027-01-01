@@ -344,3 +344,19 @@ python3 scripts/check_pages.py out/manifest.json
 - **只有确认完整的试卷才能上传**：上传前逐条过第 12 节验收（题号 1..N 连续、答案数=解析数=题数、oMath>0、表格数一致、原卷/解析分开、缺图已补画并断言通过、页数记录 pageCount/previewCount）
 - 不完整的不要上传，在根 README「未收录」里列出缺什么（如 56510862 地理缺第 12–26 题图、59501527 物理缺第 11–15 题图）
 - 上传流程：`soffice --headless --convert-to pdf 完整试卷.docx` → 拷到 `试卷/<子目录>/完整试卷.pdf` → 更新根 README 已收录表 → `git add/commit/push`
+
+## 18. 批量提取（多条链接）
+
+`python3 scripts/batch_extract.py <links.xlsx> [out_root]`
+
+- 读 xlsx「链接明细」的 学校/学年/学科/链接 列；学科网 `/soft/<id>.html` 走 `zxxk_fetch.py`，组卷网走 `zujuan_fetch.py`
+- 每份：`split_text` 拆原卷/解析版 → 生成 Word（原卷 + 参考答案与解析，`style_docx` 套版式、解析另起一页）→ `soffice` 转 PDF
+- 串行限速（`ZXXK_DELAY` 默认 1.5s），不要并发；产出 `batch_report.md`
+- **完整性核对**（按学科看重点）：
+  - 2023-2024 学年多份：text 接口只返回 ~2000 字、无答案 → 不完整
+  - 数学/物理/化学：公式是图片，text 接口丢失（要看 html 预览 / 图片版 OCR 是否可补）
+  - 地理/历史/生物：原卷含图，预览外题目缺图
+  - 语文：加点字着重号不在文字接口里
+  - 英语：答案常分组（`1. B 2. D 3. D`）、题号可能写成 `____36____`（`check_completeness.py` 已支持）
+  - 组卷网：`paper.json` 有答案与图，HTML→Word 版式要再校对
+- **只有确认完整的才上传 `试卷/`**（只收 PDF，见第 17 节），不完整的写进根 README「未收录」和 `提取报告.md`

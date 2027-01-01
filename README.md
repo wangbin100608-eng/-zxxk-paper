@@ -8,7 +8,8 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
 - `scripts/`
   - `zxxk_fetch.py` — 端到端抓取：过挑战 → signInfo → info/preview/text/html-preview-content → 其他版本 → 下载预览图
   - `build_docx.py` — 源文本（标记语法）→ `$...$` LaTeX → pandoc → 完整 .docx（OMML 原生公式、表格、标题）
-  - `check_completeness.py` — 完整性验收：题号、答案数、解析数、docx 公式数/表格数
+  - `check_completeness.py` — 完整性验收：题号（含 ____36____）、答案覆盖（含分组答案）、解析覆盖、docx 公式数/表格数
+  - `batch_extract.py` — 批量提取 xlsx「链接明细」：抓取→拆分→Word→PDF→batch_report.md
   - `check_pages.py` — 页数核对：每份文件拿到 X/共 Y 页、页码连续、重复内容
   - `split_text.py` — 把 text 接口的「原卷+解析」拼接文本拆成原卷.txt / 解析版.txt
   - `style_docx.py` — 按原卷 SVG 版式套 Word：A4、边距、宋体 10.5pt、标题 16pt 加粗、1.5 倍行距、着重号/下划线标记
