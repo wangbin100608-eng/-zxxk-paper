@@ -171,6 +171,19 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 依据（预览 SVG，`viewBox="0 0 793 1122"`，1px≈0.265mm）：正文 SimSun 14px≈10.5pt；标题 SimSun bold 21px≈16pt；
 命题行 16px≈12pt；行距 31.2px≈1.5 倍；左右边距 72px≈1.9cm。
 
+**源卷 HTML（html-preview-content）里的精确样式**（Word 转 HTML，照它做最准）：
+
+- 正文段落：`margin:0; line-height:150%; font-size:10.5pt; text-align:justify`
+- 说明、大题标题（一、选择题…）：`font-weight:bold`，10.5pt
+- 标题三行：`font-size:16pt; font-weight:bold; text-align:center`（宋体）
+- 选项：同一行内用制表位分隔（源卷 tab stop 约 121.8pt / 243.65pt …），短选项一行、长选项两行
+- 表格：`border:0.75pt solid`（外框），`insideh/insidev:0.5pt`；单元格 `padding:3.75pt 5.62pt`，
+  `vertical-align:middle`，文字 `text-align:center`，`line-height:150%`，字号 10.5pt，行高 ≥15.75pt
+- 图片：源卷是 inline（`width/height` 以 px 计，96dpi → pt = px×0.75）；Word 里段落居中，宽度不超过版心（17.2cm），超了按比例缩
+
+`style_docx.py` 已按上面这些实现：表格外框 0.75pt/内线 0.5pt/内边距 3.75pt·5.62pt/居中/垂直居中；
+图片段落居中并按版心缩放；命题行居中 12pt 加粗、说明加粗、正文两端对齐；行距 1.5 倍。
+
 ## 10. 输出
 
 - **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`

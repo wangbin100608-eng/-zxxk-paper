@@ -39,16 +39,6 @@ def _set_font(obj, size=None, bold=None, color=(0, 0, 0), east='宋体', ascii_f
                 if c.get(qn(attr)) is not None:
                     del c.attrib[qn(attr)]
 
-def _borders(table):
-    tblPr = table._tbl.tblPr
-    borders = OxmlElement('w:tblBorders')
-    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
-        el = OxmlElement(f'w:{edge}')
-        el.set(qn('w:val'), 'single'); el.set(qn('w:sz'), '4')
-        el.set(qn('w:space'), '0'); el.set(qn('w:color'), '000000')
-        borders.append(el)
-    tblPr.append(borders)
-
 
 import re as _re
 _MARK = _re.compile(r'\[\[(/?)([duwb])\]\]')
@@ -97,7 +87,6 @@ def _apply_markers(par):
                 rpr.append(OxmlElement('w:b'))
             parent.insert(idx, nr); idx += 1
 
-
 def _add_field(par, instr, placeholder='1'):
     r = par.add_run()
     f1 = OxmlElement('w:fldChar'); f1.set(qn('w:fldCharType'), 'begin')
@@ -110,8 +99,7 @@ def _add_field(par, instr, placeholder='1'):
     return r
 
 def _split_title(doc):
-    """把首个 Heading 1（整卷标题）按「学校 / 学年+考试名+年级 / 学科试卷」拆成三行居中。"""
-    import re
+    """首个 Heading 1（整卷标题）按「学校 / 学年+考试名+年级 / 学科试卷」拆成三行居中。"""
     for p in doc.paragraphs:
         if p.style is not None and (p.style.name == 'Heading 1'):
             t = p.text.strip()
@@ -136,13 +124,59 @@ def _footer(doc):
         for r in list(par.runs):
             r._r.getparent().remove(r._r)
         par.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        r = par.add_run('第 ')
+        par.add_run('第 ')
         _add_field(par, ' PAGE ', '1')
         par.add_run(' 页 / 共 ')
         _add_field(par, ' NUMPAGES ', '1')
         par.add_run(' 页')
         for rr in par.runs:
             _set_font(rr, size=10.5, bold=False)
+
+def _borders(table):
+    """按源卷 HTML：外框 0.75pt、内线 0.5pt、单元格内边距 3.75pt/5.62pt、垂直居中、文字居中。"""
+    from docx.enum.table import WD_ALIGN_VERTICAL
+    tblPr = table._tbl.tblPr
+    old = tblPr.find(qn('w:tblBorders'))
+    if old is not None:
+        tblPr.remove(old)
+    borders = OxmlElement('w:tblBorders')
+    for edge, sz in (('top', 6), ('left', 6), ('bottom', 6), ('right', 6),
+                     ('insideH', 4), ('insideV', 4)):
+        el = OxmlElement(f'w:{edge}')
+        el.set(qn('w:val'), 'single'); el.set(qn('w:sz'), str(sz))
+        el.set(qn('w:space'), '0'); el.set(qn('w:color'), '000000')
+        borders.append(el)
+    tblPr.append(borders)
+    old = tblPr.find(qn('w:tblCellMar'))
+    if old is not None:
+        tblPr.remove(old)
+    mar = OxmlElement('w:tblCellMar')
+    for edge, w in (('top', 75), ('left', 112), ('bottom', 75), ('right', 112)):
+        el = OxmlElement(f'w:{edge}')
+        el.set(qn('w:w'), str(w)); el.set(qn('w:type'), 'dxa')
+        mar.append(el)
+    tblPr.append(mar)
+    table.alignment = 1  # center
+    for row in table.rows:
+        for cell in row.cells:
+            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            for p in cell.paragraphs:
+                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p.paragraph_format.line_spacing = 1.5
+
+def _images(doc):
+    """图片：段落居中；超过版心宽度按比例缩到版心宽。"""
+    for sec in doc.sections:
+        text_w = sec.page_width - sec.left_margin - sec.right_margin
+        for sh in doc.inline_shapes:
+            if sh.width and sh.width > text_w:
+                ratio = text_w / sh.width
+                sh.width = int(sh.width * ratio)
+                if sh.height:
+                    sh.height = int(sh.height * ratio)
+    for p in doc.paragraphs:
+        if p._p.xpath('.//w:drawing'):
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
 def style_docx(path, out=None):
     doc = Document(path)
@@ -173,14 +207,25 @@ def style_docx(path, out=None):
     if 'Block Text' in styles:
         _set_font(styles['Block Text'], size=10.5, bold=False)
 
-    # 段落级：去掉标题样式自带的大间距；正文不缩进（原卷题干左对齐）
+    # 段落级：去掉标题样式自带的大间距；正文两端对齐（源卷 text-align:justify）
     for p in doc.paragraphs:
         _apply_markers(p)
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
         p.paragraph_format.line_spacing = 1.5
+        txt = p.text.strip()
+        if txt.startswith('命题'):
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            for r in p.runs:
+                _set_font(r, size=12, bold=True)
+        elif txt.startswith('说明'):
+            for r in p.runs:
+                _set_font(r, size=10.5, bold=True)
+        elif p.style is not None and p.style.name in ('Body Text', 'First Paragraph', 'Compact'):
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     for t in doc.tables:
         _borders(t)
+    _images(doc)
     _split_title(doc)
     _footer(doc)
 
