@@ -213,6 +213,8 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 
 **解析版**：题目 +【答案】+【解析】+【分析】+【详解】顺序；**原卷 docx 不带答案与解析**。
 
+**分页**：原卷最后一页与答案/解析第一页**不能在同一页** —— 「参考答案与解析」标题前分页（`style_docx.py` 的 `_answer_page_break()` 对标题含「参考答案 / 答案与解析 / 答案及解析」的段落设 `page_break_before`）。
+
 **自动实现**：`build_docx.py` 生成后自动调用 `style_docx.py`（需要 `pip install python-docx`）：
 页面/边距、宋体+Times、字号、1.5 倍行距、表格黑边、标题自动拆三行居中 16pt 加粗、
 页脚 PAGE/NUMPAGES 页码；以及第 8.1 节的重着号/下划线/波浪线/加粗标记。

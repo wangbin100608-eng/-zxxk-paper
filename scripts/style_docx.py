@@ -246,6 +246,15 @@ def _essay_gap(doc):
         newp.paragraph_format.space_after = _Pt(0)
     return len(blocks) > 1
 
+
+def _answer_page_break(doc):
+    """原卷最后一页与答案/解析第一页不要在同一页：答案标题前分页。"""
+    for p in doc.paragraphs:
+        if p.style is not None and p.style.name in ('Heading 1', 'Heading 2'):
+            t = (p.text or '').strip()
+            if ('参考答案' in t or '答案与解析' in t or '答案及解析' in t) and len(t) < 30:
+                p.paragraph_format.page_break_before = True
+
 def style_docx(path, out=None):
     doc = Document(path)
     for sec in doc.sections:
@@ -297,6 +306,7 @@ def style_docx(path, out=None):
     _split_title(doc)
     _footer(doc)
     _essay_gap(doc)
+    _answer_page_break(doc)
 
     doc.save(out or path)
 
