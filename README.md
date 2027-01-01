@@ -84,6 +84,10 @@ python3 scripts/zujuan_fetch.py "https://zujuan.xkw.com/<bankId>p<paperId>.html"
 - 串行请求、不要并发；`zxxk_fetch.py` 默认每个请求间隔 1.5 秒（`ZXXK_DELAY` 可调）
 - 不要用代理池 / 换 IP 轮询；被滑块验证码拦住不要停，退避等待后重试（清 cookie 重走挑战）
 
+## 试卷索引
+
+学校 × 学年 × 学科 清单、复核日期与链接见 [`试卷索引.md`](试卷索引.md)。
+
 ## 试卷（只收 PDF）
 
 
