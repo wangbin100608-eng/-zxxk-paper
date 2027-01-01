@@ -39,6 +39,22 @@ python3 scripts/zxxk_fetch.py "https://www.zxxk.com/soft/<id>.html" out_dir
 python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
 ```
 
+## 标准试卷格式（Word）
+
+- A4；页边距 上 2.5 / 下 2.3 / 左右 1.9cm；页脚「第 X 页 / 共 N 页」
+- 标题三行居中（学校 / 学年+考试名+年级 / 学科+试卷），宋体加粗 16pt；命题行 12pt；说明 10.5pt
+- 正文宋体 + Times New Roman 10.5pt、1.5 倍行距；大题标题加粗；题号加粗
+- 选项：短选项一行，长选项两行（A/B、C/D）；表格黑色细边框；配图居中；公式为 Word 原生 OMML
+- 原卷 docx 只放题目；解析 docx 放题目 +【答案】+【解析】+【分析】+【详解】
+- 由 `build_docx.py` 自动调用 `style_docx.py` 实现
+
+## 验收
+
+```bash
+python3 scripts/check_completeness.py out/text.json readable_src.txt 完整试卷.docx
+python3 scripts/check_pages.py out/manifest.json
+```
+
 ## 注意
 
 仅用于抓取公开可访问的页面与预览内容；付费资源需要登录/购买，技能里说明了匿名访问的边界（download 接口 401，preview 只给预览页）。
