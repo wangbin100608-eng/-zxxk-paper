@@ -178,6 +178,74 @@ def _images(doc):
         if p._p.xpath('.//w:drawing'):
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
 
+
+import math as _math
+from docx.shared import Pt as _Pt
+from docx.enum.text import WD_LINE_SPACING as _WDL
+
+def _estimate_height_pt(paras):
+    """估算一组段落的高度（pt）：中文按每行 42 字、行高 23.4pt，图片按 170pt。"""
+    total = 0.0
+    for p in paras:
+        if p._p.xpath('.//w:drawing'):
+            total += 170.0
+            continue
+        t = (p.text or '').strip()
+        if not t:
+            total += 23.4
+            continue
+        lines = max(1, _math.ceil(len(t) / 42))
+        total += lines * 23.4
+    return total
+
+def _essay_gap(doc):
+    """数学卷：解答题（四、解答题）题与题之间空出约一道题的空白。"""
+    # 只对数学卷生效
+    title = ''
+    for p in doc.paragraphs[:6]:
+        if p.style is not None and p.style.name in ('Heading 1', 'Title'):
+            title = p.text
+            break
+    if '数学' not in title:
+        return False
+    paras = list(doc.paragraphs)
+    start = None
+    for i, p in enumerate(paras):
+        if p.style is not None and p.style.name == 'Heading 2' and '解答题' in p.text:
+            start = i
+            break
+    if start is None:
+        return False
+    end = len(paras)
+    for j in range(start + 1, len(paras)):
+        st = paras[j].style.name if paras[j].style else ''
+        if st in ('Heading 1', 'Heading 2'):
+            end = j
+            break
+    blocks = []
+    cur = None
+    for k in range(start + 1, end):
+        t = paras[k].text.strip()
+        m = _re.match(r'^(\d{1,2})[\.．]', t)
+        if m:
+            if cur:
+                blocks.append((cur[0], k - 1))
+            cur = (k,)
+    if cur:
+        blocks.append((cur[0], end - 1))
+    # 在每道题（除最后一题）之后插入空白段，高度 = 该题高度
+    for a, b in blocks[:-1]:
+        h = _estimate_height_pt(paras[a:b + 1])
+        from docx.text.paragraph import Paragraph as _Para
+        _new = OxmlElement('w:p')
+        paras[b]._p.addnext(_new)
+        newp = _Para(_new, paras[b]._parent)
+        newp.paragraph_format.line_spacing = _Pt(h)
+        newp.paragraph_format.line_spacing_rule = _WDL.EXACTLY
+        newp.paragraph_format.space_before = _Pt(0)
+        newp.paragraph_format.space_after = _Pt(0)
+    return len(blocks) > 1
+
 def style_docx(path, out=None):
     doc = Document(path)
     for sec in doc.sections:
@@ -228,6 +296,7 @@ def style_docx(path, out=None):
     _images(doc)
     _split_title(doc)
     _footer(doc)
+    _essay_gap(doc)
 
     doc.save(out or path)
 
