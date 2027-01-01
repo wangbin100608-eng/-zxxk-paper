@@ -27,7 +27,7 @@ python3 scripts/zxxk_fetch.py "https://www.zxxk.com/soft/<id>.html" out_dir
 产出：`page.html`、`info.json`、`preview.json`、`text.json`、`html_preview.json`、
 `text_<其他版本>.json`、`preview_<其他版本>.json`、`images/<fileId>_<页码>.svg|jpg`、`manifest.json`。
 
-然后按第 8 节还原内容、第 10 节出 Word、第 11 节验收。
+然后按第 8 节还原内容、第 9 节补图、第 11 节出 Word、第 12 节验收。
 
 ## 3. 环境与依赖
 
@@ -102,7 +102,7 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
    19 题 `S_n = 64/[(n+1)²(n+3)²]`、`317/36 < 9`）。
 4. 把三份对齐，**重写一份干净的源文本**（标记语法见下），逐题核对：题号 1..N 齐全、每题选项齐全、
    答案与解析齐全、表格齐全、公式齐全。这一步不能省 —— 只把 text 接口原样输出就是「不可读」。
-5. 用第 10 节的脚本输出 Word / HTML / 手写版。
+5. 用第 11 节的脚本输出 Word / HTML / 手写版。
 
 ### 8.1 源文本标记语法（写 readable_src.txt 时用）
 
@@ -129,22 +129,6 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 - 后面页没有图：只能靠 text 接口的题目文字 + 解析里的提示 + 数学自洽性反推，推出来的要在交付说明里注明「还原」
 - 有些卷 `paperMoreVersion` 只有文字版两个版本、没有「图片版」，别假设一定有 OCR 文本
 
-### 8.5 缺图：让 AI 按题意补画
-
-预览页 / 其他版本没覆盖到的图（多在解析后半页），可以根据题目条件重画：
-
-- 用 matplotlib 按数学条件精确画（圆心半径、弦中点、切线、交点坐标等），中文字体用 `Noto Sans CJK SC`（`/system/fonts/NotoSansCJK-Regular.ttc`）；或直接写 SVG 再 `rsvg-convert` 转 PNG
-- 例（56373386）：第 8 题解析图（圆 C(−3,−3) r=2、弦 AB 中点 M 在 r=√2 的圆上、P 的轨迹圆 圆心 (3,3) r=2√2、P(1,1)/M(−2,−2)）、第 9 题韦恩图（阴影 A∪B̄=B̄）、第 16 题(2)（椭圆 x²/6+y²/3=1、F(−√3,0)、B(0,√3)、M、切线 l:y=x+3、N(−2,1)、△BFN）
-- 参考脚本：`scripts/draw_figs_example.py`
-- 插入源文本：`![](figs/fig8.png){width=6.2cm}`（pandoc 支持 `{width=...}`），`style_docx.py` 会把图片段落居中并按版心缩放
-- **交付说明里注明哪些图是 AI 重画的**（不是原卷图），并核对与题意、答案一致
-- **图的严谨性（必须）**：每个点、每条线都要由题目条件算出坐标，不能目测摆放；画完用断言核验，参考 `scripts/verify_figs_example.py`：
-  - 第 8 题：|AB|=2√2、A/B 在圆 C 上、M 是 AB 中点、CM⊥AB、P 在轨迹圆（圆心 (3,3) r=2√2）、|PM|=3√2、|PA+PB|=6√2
-  - 第 16 题：N 在椭圆上、l 与椭圆联立 Δ=0、BF 斜率 1、△BFN 面积 = 3(√3−1)/2、M 是 BF 中点
-  - 第 9 题：A∩B=∅ 时阴影 = A∪B̄ = B̄
-- 图上标出关键关系：直角标记（CM⊥AB）、等长标记（AM=MB、BM=MF）、轨迹虚线圆；标号不要压线
-
-
 ### 8.4 text 接口返回很短时（如只有 ~2000 字、没有【答案】）
 
 先别下「只能抓前段」的结论，按顺序查：
@@ -155,7 +139,40 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 4. text 调用的 `stageId` 是否用了 info 里的 `stageId`（不是写死 4）
 5. 以上都试过仍短 → 在说明里写清缺哪几题/哪几页，不要编造
 
-## 9. 标准试卷格式（学科网原卷 → Word，固定按这个来）
+## 9. 缺图补画（AI 补图）
+
+**什么时候补**：预览页 / 其他版本没覆盖到的图（多在解析后半页），源文本里有「如图所示」「如图」「韦恩图」等字样但原图拿不到时。原图优先从 `html-preview-content` 的 base64、预览页 SVG 里取，取不到才补画。
+
+**什么时候不补**：题目条件不足以唯一确定图形（纯装饰性示意图、需要原始标注的图）→ 不猜，在交付说明里写「缺图」。
+
+**流程**
+
+1. **找图位**：在 text / OCR 里搜「如图」「韦恩图」「示意图」，定位题号与解析段
+2. **建模**：把题目条件翻成坐标 / 方程：圆（圆心+半径）、弦（中点+垂径定理）、椭圆（a、b、c）、切线（联立 Δ=0）、集合（互斥 → 两圆不交）
+3. **画**：matplotlib（推荐）或手写 SVG；黑白线稿 + 浅灰/浅蓝阴影；中文字体 `Noto Sans CJK SC`（`/system/fonts/NotoSansCJK-Regular.ttc`），`axes.unicode_minus=False`
+4. **核验（必须）**：用断言把几何条件算一遍，全过才用；参考 `scripts/verify_figs_example.py`
+5. **插入**：`![](figs/fig8.png){width=6.2cm}`；`style_docx.py` 自动居中并按版心缩放
+6. **注明**：交付说明里写清哪几张是 AI 按题意重画（不是原卷图）
+
+**画图规范**
+
+- 每个点、每条线都由条件算出，不能目测摆放
+- 关键关系要标：直角标记（CM⊥AB）、等长标记（AM=MB、BM=MF）、轨迹虚线圆
+- 标号不压线；坐标轴范围留白
+- 只画题目需要的元素，不加装饰
+- 颜色只用黑白 + 浅灰/浅蓝阴影（印刷友好）
+
+**示例（56373386；`scripts/draw_figs_example.py` + `scripts/verify_figs_example.py`）**
+
+| 图 | 条件 | 核验 |
+| --- | --- | --- |
+| 第 8 题解析图 | 圆 C(−3,−3) r=2；弦 AB，\|AB\|=2√2；M 为 AB 中点；P 轨迹圆 圆心 (3,3) r=2√2 | A/B 在圆 C 上、M 是中点、CM⊥AB、P 在轨迹圆、\|PM\|=3√2、\|PA+PB\|=6√2 |
+| 第 9 题韦恩图 | A、B 互斥 | A∩B=∅ → A∪B̄=B̄，阴影为 Ω\B |
+| 第 16 题(2) | 椭圆 x²/6+y²/3=1；F(−√3,0)、B(0,√3)、M 为 BF 中点；l∥BF 且与椭圆相切于 N | N 在椭圆上、联立 Δ=0、BF 斜率 1、△BFN 面积=3(√3−1)/2 |
+
+**不要**：凭印象加线、改变题意、把补画图标成原图。
+
+## 10. 标准试卷格式（学科网原卷 → Word，固定按这个来）
 
 **页面**：A4 21×29.7cm；页边距 上 2.5 / 下 2.3 / 左右 1.9cm；页脚居中「第 X 页 / 共 N 页」（PAGE / NUMPAGES 域）。
 
@@ -200,17 +217,17 @@ secret 用 AES-128-CBC（ZeroPadding）解密，aesKeys 下标由 appId 算出�
 `style_docx.py` 已按上面这些实现：表格外框 0.75pt/内线 0.5pt/内边距 3.75pt·5.62pt/居中/垂直居中；
 图片段落居中并按版心缩放；命题行居中 12pt 加粗、说明加粗、正文两端对齐；行距 1.5 倍。
 
-## 10. 输出
+## 11. 输出
 
 - **Word（推荐主交付）**：`python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx`
   原理：标记 → `$...$` LaTeX 数学 → pandoc → docx（Word 原生 OMML 公式、表格、标题）→ `style_docx.py` 套版式。
   校验：`python3 -c "import zipfile; s=zipfile.ZipFile('完整试卷.docx').read('word/document.xml').decode(); print(s.count('<m:oMath'), s.count('<w:tbl>'))"`
   —— 有几百个 `<m:oMath>`、表格数对得上，说明公式和表格都在。
-- **可读 HTML（书面公式）**：见第 12 节 CSS 方案（分式、SVG 根号）。
-- **手写版式**：见第 12 节 Pillow 方案。
+- **可读 HTML（书面公式）**：见第 13 节 CSS 方案（分式、SVG 根号）。
+- **手写版式**：见第 13 节 Pillow 方案。
 - 交付目录：`/sdcard/Download/DSH-Go/<id>_<名称>/`，分 `原始数据/`、`预览图/`、成品文件、`说明.md`。
 
-## 11. 完整性验收（交付前必做）
+## 12. 完整性验收（交付前必做）
 
 ```bash
 python3 scripts/check_completeness.py out/text.json readable_src.txt 完整试卷.docx
@@ -224,7 +241,7 @@ python3 scripts/check_pages.py out/manifest.json
 - 再人工看一眼：每题选项齐全、图（如散点图/图象）有没有缺、公式位置有没有空白
 - 不满足就别交付，回到第 8 节补
 
-## 12. 排版经验
+## 13. 排版经验
 
 - **不要用 Unicode 上下标字符**（ₙ ₁ ² ᵏ 等）和组合重音（x̄ 的 U+0304）：手机字体会显示方块。
   HTML 用 `<sub>/<sup>`；Markdown 用 `a_{n+1}`、`x^{2}`、`√(3)`、`xbar` 这类纯文本记法。
@@ -238,7 +255,7 @@ python3 scripts/check_pages.py out/manifest.json
 - 生成 PDF：Pillow `save(..., save_all=True, append_images=...)` 或 ImageMagick `convert *.png out.pdf`。
 - 渲染校验 Word：`soffice --headless --convert-to pdf 完整试卷.docx` 再 `pdftoppm -png`（需 libreoffice-writer + libreoffice-math + poppler-utils）。
 
-## 13. 坑
+## 14. 坑
 
 - **不要因为 preview 只有 2/3 页就断言「完整内容要付费」**：`/api/v4/document/text/<id>` 匿名就返回全部题目+答案解析的文字（公式位置为空），
   付费的只是「原样 Word/PDF 文件下载」。正确做法是拿全文 + 用预览页 / html-preview-content / 其他版本还原公式，而不是停在「未绕过付费」。
@@ -253,7 +270,7 @@ python3 scripts/check_pages.py out/manifest.json
 - pandoc 生成的 docx 样式名是 `Heading 1` 等，python-docx 用 `styles['Heading 1']` 取不到（会 KeyError）；
   `style_docx.py` 用 `{s.name: s for s in doc.styles}` 建映射再取。标题默认是蓝色主题色 + 主题字体，要删 `w:themeColor` / `w:asciiTheme` 才是黑色宋体。
 
-## 14. 脚本清单
+## 15. 脚本清单
 
 | 脚本 | 作用 |
 | --- | --- |
@@ -266,3 +283,5 @@ python3 scripts/check_pages.py out/manifest.json
 | `split_text.py` | txtContent 拆成 原卷.txt / 解析版.txt |
 | `check_completeness.py` | 验收：题号、答案数、解析数、docx 公式数/表格数 |
 | `check_pages.py` | 验收：每份文件拿到 X/共 Y 页、页码连续、重复内容 |
+| `draw_figs_example.py` | 缺图补画示例：matplotlib 画第 8 题解析图、第 9 题韦恩图、第 16 题椭圆图 |
+| `verify_figs_example.py` | 补图核验示例：断言几何条件（弦长/中点/垂直/轨迹/切线/面积） |

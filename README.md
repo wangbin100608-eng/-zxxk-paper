@@ -49,6 +49,13 @@ python3 scripts/build_docx.py readable_src.txt docx_input.md 完整试卷.docx
 - 原卷 docx 只放题目；解析 docx 放题目 +【答案】+【解析】+【分析】+【详解】
 - 由 `build_docx.py` 自动调用 `style_docx.py` 实现
 
+## 缺图补画（AI 补图）
+
+预览页没覆盖到的图（解析后半页），可按题目条件用 matplotlib 精确重画：
+`scripts/draw_figs_example.py`（第 8 题解析图、第 9 题韦恩图、第 16 题椭圆图），
+并用 `scripts/verify_figs_example.py` 断言核验（弦长/中点/垂直/轨迹/切线/面积）。
+交付说明里要注明哪些图是 AI 重画的。详见 SKILL.md 第 9 节。
+
 ## 验收
 
 ```bash
