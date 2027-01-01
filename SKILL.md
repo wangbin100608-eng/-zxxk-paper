@@ -332,3 +332,12 @@ python3 scripts/check_pages.py out/manifest.json
 - 公式是图片（img.xkw.com），不是 OMML；要转 Word 时按第 9 节补图 / 第 8 节还原
 - 答案 / 解析是 HTML 片段（`<br/>` 分隔），需清洗后再进 `build_docx.py`
 
+## 17. 试卷归档（GitHub「试卷」目录）
+
+仓库 `https://github.com/wangbin100608-eng/-zxxk-paper` 的 `试卷/` 目录**只允许放 PDF**：
+
+- 结构：`试卷/<documentId>_<学校>_<学年>_<学科>/完整试卷.pdf`；每个试卷目录里**只有这一个 PDF**，不放 docx、图片、源文本、说明 md
+- 收录规则与已收录/未收录清单写在**仓库根 README.md** 的「试卷（只收 PDF）」一节，不放 `试卷/` 里
+- **只有确认完整的试卷才能上传**：上传前逐条过第 12 节验收（题号 1..N 连续、答案数=解析数=题数、oMath>0、表格数一致、原卷/解析分开、缺图已补画并断言通过、页数记录 pageCount/previewCount）
+- 不完整的不要上传，在根 README「未收录」里列出缺什么（如 56510862 地理缺第 12–26 题图、59501527 物理缺第 11–15 题图）
+- 上传流程：`soffice --headless --convert-to pdf 完整试卷.docx` → 拷到 `试卷/<子目录>/完整试卷.pdf` → 更新根 README 已收录表 → `git add/commit/push`
