@@ -12,6 +12,7 @@ DSH 技能：抓取学科网（zxxk.com）试卷/资料页，并整理成可读�
   - `check_pages.py` — 页数核对：每份文件拿到 X/共 Y 页、页码连续、重复内容
   - `split_text.py` — 把 text 接口的「原卷+解析」拼接文本拆成原卷.txt / 解析版.txt
   - `style_docx.py` — 按原卷 SVG 版式套 Word：A4、边距、宋体 10.5pt、标题 16pt 加粗、1.5 倍行距、着重号/下划线标记
+  - `draw_figs_example.py` — 缺图时按题意用 matplotlib 重画（第 8 题解析图、韦恩图、椭圆图示例）
   - `solve.js` — alicfw JS 挑战求 cookie
   - `waf_run.js` — acw_sc__v2 JS 挑战求 cookie
   - `signer.py` — xkw-sign 签名（AES 解密 + MD5）
